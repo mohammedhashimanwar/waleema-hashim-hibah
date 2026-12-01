@@ -174,14 +174,6 @@ html.paused *,html.paused *::before,html.paused *::after{animation-play-state:pa
 .cover.open .cv-l{transform:translate3d(-101%,0,0);transition-delay:1.6s}
 .cover.open .cv-r{transform:translate3d(101%,0,0);transition-delay:1.6s}
 
-/* The nasheed: a small round switch at the top right once the card is open. */
-.sound{position:fixed;z-index:30;top:calc(.7rem + env(safe-area-inset-top,0px));right:.8rem;width:2.75rem;height:2.75rem;padding:0;display:grid;place-items:center;
-  border:1px solid var(--edge);border-radius:50%;background:rgba(244,235,220,.9);color:var(--ink);cursor:pointer;opacity:0;pointer-events:none;
-  -webkit-tap-highlight-color:transparent;transition:opacity 1s ease 1.2s}
-body.is-open .sound{opacity:1;pointer-events:auto}
-.sound svg{width:1.3rem;height:1.3rem}
-.sound .s-off,.sound.off .s-on{display:none}
-.sound.off .s-off{display:block}
 
 /* ================= The page ================= */
 .page{position:relative;z-index:1;max-width:30rem;margin:0 auto;padding:0 1.4rem;overflow-x:hidden;overflow-x:clip}
@@ -335,7 +327,7 @@ html.js body.is-open .fl{opacity:1;transition:opacity 2.4s ease .3s}
   .bar{transform:translate(-50%,0)}
 }
 </style>
-<noscript><style>.cover,.sound{display:none !important}body.is-closed{overflow:auto !important;height:auto !important}.bar,.count,.duas{display:none}</style></noscript>
+<noscript><style>.cover{display:none !important}body.is-closed{overflow:auto !important;height:auto !important}.bar,.count,.duas{display:none}</style></noscript>
 </head>
 
 <body class="is-closed">
@@ -367,12 +359,6 @@ html.js body.is-open .fl{opacity:1;transition:opacity 2.4s ease .3s}
   <p class="cv-hint caps" aria-hidden="true">Tap to open</p>
 </div>
 
-<!-- The nasheed. Put the file at audio/nasheed.mp3; if it is missing, the sound switch simply does not appear. -->
-<audio id="nasheed" src="audio/nasheed.mp3" loop preload="auto"></audio>
-<button class="sound" id="sound" type="button" aria-pressed="true" aria-label="Turn the nasheed off" hidden>
-  <svg class="s-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/></svg>
-  <svg class="s-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
-</button>
 
 <main class="page" id="letter">
 
@@ -535,9 +521,6 @@ const INVITE = {
   sheetUrl: "https://script.google.com/macros/s/AKfycbwZeioOxi-RKJ6XQqtTPhn4mLqckOpFvSDGz2ZOEK5GGJlygeqVfwCug-uR2kNFaKpZ/exec",
   countsRefreshSeconds: 60,
 
-  // Background nasheed: starts softly when the ribbon is opened. 0 to 1.
-  musicVolume: 0.45,
-
   // "A request to our guests": an opening line, then one line per request.
   // Empty both to hide that section.
   request: "So that the day remains one of barakah for everyone, we kindly ask all our guests to observe the following.",
@@ -624,43 +607,6 @@ const INVITE = {
     if (!document.hidden) { tick(); if (Date.now() - countsAt > countsEvery) loadCounts(); }
   });
 
-  /* ---------- The nasheed ---------- */
-  var audio = $("#nasheed"), soundBtn = $("#sound");
-  var MAXV = clamp(Number(INVITE.musicVolume) || .45, 0, 1);
-  var soundOn = true, fadeRaf = 0;
-  audio.addEventListener("loadedmetadata", function () { soundBtn.hidden = false; });
-  audio.addEventListener("error", function () { soundBtn.hidden = true; });
-  function fadeTo(target, ms, done) {
-    cancelAnimationFrame(fadeRaf);
-    var from = audio.volume, t0 = performance.now();
-    function step(t) {
-      var k = clamp((t - t0) / ms, 0, 1);
-      try { audio.volume = from + (target - from) * k; } catch (e) {}
-      if (k < 1) fadeRaf = requestAnimationFrame(step); else if (done) done();
-    }
-    fadeRaf = requestAnimationFrame(step);
-  }
-  function playSoftly(ms) {
-    try { audio.volume = 0; } catch (e) {}
-    var p = audio.play();
-    if (p && p.catch) p.catch(function () { setSwitch(false); });
-    fadeTo(MAXV, ms);
-  }
-  function setSwitch(on) {
-    soundOn = on;
-    soundBtn.classList.toggle("off", !on);
-    soundBtn.setAttribute("aria-pressed", on ? "true" : "false");
-    soundBtn.setAttribute("aria-label", on ? "Turn the nasheed off" : "Turn the nasheed on");
-  }
-  soundBtn.addEventListener("click", function () {
-    setSwitch(!soundOn);
-    if (soundOn) playSoftly(1500); else fadeTo(0, 700, function () { audio.pause(); });
-  });
-  document.addEventListener("visibilitychange", function () {
-    if (document.hidden) audio.pause();
-    else if (soundOn && opened && audio.paused && audio.readyState > 0) playSoftly(1500);
-  });
-
   /* ---------- The ribbon ---------- */
   var cover = $("#cover");
   var letter = $("#letter");
@@ -677,7 +623,6 @@ const INVITE = {
     if (opened) return;
     opened = true;
     window.scrollTo(0, 0);
-    playSoftly(4500);                                                       // the tap lets the nasheed start
     // One class starts the whole opening; the stylesheet times each step from the tap:
     // the bow unties (0 to 1.5s), the freed ribbon springs back (from 1s), the card opens and carries
     // the ribbon with it (from 1.6s), and the painting dissolves into the page (from 3.5s).
@@ -693,10 +638,9 @@ const INVITE = {
   letter.inert = true; bar.inert = true;
   cover.addEventListener("click", openCard);
 
-  // A link ending in #dua skips the ribbon and goes straight to the duas. With no tap, the nasheed waits for the switch.
+  // A link ending in #dua skips the ribbon and goes straight to the duas.
   if (location.hash === "#dua") {
     opened = true;
-    setSwitch(false);
     finishOpening(false);
     $$("[data-reveal]").forEach(function (el) { el.classList.add("in"); });
     $("#dua").scrollIntoView();
